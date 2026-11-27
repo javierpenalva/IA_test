@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>¿Te suena? Términos de IA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@500;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+/* Diseño «Cuaderno CPR IA». Una sola página con dos vistas:
+   - Proyector (sin parámetros): QR + resultados en directo.
+   - Móvil (?s=SALA): cada docente marca si conoce cada término. Sin registro. */
+:root{
+  --papel:#F6F7F2; --cuadricula:#DCE3EE; --tinta:#16233F; --tinta-suave:#55617A;
+  --boli:#2B55D9; --rotu:#FFE14D; --rojo:#D9412F; --verde:#1F8A5B; --ambar:#D99A00; --tarjeta:#FFFFFF;
+  --f-display:"Bricolage Grotesque","Arial Narrow",Arial,sans-serif;
+  --f-texto:"Atkinson Hyperlegible",Verdana,Arial,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{color:var(--tinta);font-family:var(--f-texto);background:var(--papel)}
+.hoja{background-color:var(--papel);
+  background-image:linear-gradient(var(--cuadricula) 1px,transparent 1px),linear-gradient(90deg,var(--cuadricula) 1px,transparent 1px);
+  background-position:-1px -1px;position:relative}
+mark{background:linear-gradient(transparent 45%,var(--rotu) 45%,var(--rotu) 92%,transparent 92%);color:inherit}
+.eti{font-family:var(--f-mono);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--boli)}
+h1,h2,h3{font-family:var(--f-display);font-weight:800;margin:0;letter-spacing:-.02em;text-wrap:balance;line-height:1.02}
+button{font:inherit;color:inherit}
+button:focus-visible{outline:4px solid var(--rotu);outline-offset:3px}
+[hidden]{display:none!important}
+
+/* ============ VISTA PROYECTOR ============ */
+body.proyector{background:#2A3450;overflow:hidden}
+#escenario{position:fixed;inset:0;overflow:hidden}
+#lienzo{width:1600px;height:900px;position:absolute;left:50%;top:50%;transform-origin:center center;
+  background-size:40px 40px;padding:64px 70px 56px 160px;display:grid;grid-template-columns:400px 1fr;grid-template-rows:minmax(0,1fr);gap:56px;
+  box-shadow:0 30px 80px rgba(0,0,0,.35)}
+#lienzo::before{content:"";position:absolute;top:0;bottom:0;left:118px;width:2px;background:var(--rojo);opacity:.55}
+.izq{display:flex;flex-direction:column;gap:16px;min-width:0;min-height:0}
+.izq .eti{font-size:19px}
+.izq h1{font-size:60px}
+.izq p{margin:0;font-size:21px;line-height:1.35;color:var(--tinta-suave)}
+.qr{background:#fff;border:2px solid var(--tinta);padding:14px;width:268px;height:268px;display:grid;place-items:center}
+.qr img,.qr canvas{width:236px!important;height:236px!important;image-rendering:pixelated}
+.qr .sin{font-family:var(--f-mono);font-size:16px;color:var(--rojo);text-align:center}
+.cuenta{display:flex;align-items:baseline;gap:14px}
+.cuenta b{font-family:var(--f-display);font-weight:800;font-size:76px;line-height:.9;
+  color:var(--rotu);-webkit-text-stroke:3px var(--tinta);paint-order:stroke fill}
+.cuenta span{font-size:24px}
+.estado{font-family:var(--f-mono);font-size:15px;color:var(--tinta-suave);display:flex;align-items:center;gap:8px}
+.estado i{width:12px;height:12px;border-radius:50%;border:2px solid var(--tinta);background:var(--ambar)}
+.estado.ok i{background:var(--verde)} .estado.mal i{background:var(--rojo)}
+.botones{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:auto}
+.btn{font-family:var(--f-mono);font-weight:700;font-size:13px;border:2px solid var(--tinta);background:var(--tarjeta);padding:8px 8px;cursor:pointer}
+.btn:hover{background:var(--rotu)}
+
+.der{display:flex;flex-direction:column;gap:16px;min-width:0;min-height:0}
+.cab{display:flex;justify-content:space-between;align-items:end;gap:20px}
+.cab h2{font-size:44px}
+.leyenda{display:flex;gap:20px;font-size:18px;font-family:var(--f-mono)}
+.leyenda span{display:flex;align-items:center;gap:8px}
+.leyenda i,.chip{width:18px;height:18px;border-radius:50%;border:2px solid var(--tinta);display:inline-block}
+.v{background:var(--verde)} .a{background:var(--ambar)} .r{background:var(--rojo)}
+#rejilla{display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:column;grid-template-rows:repeat(8,minmax(0,1fr));column-gap:32px;row-gap:10px;flex:1;min-height:0}
+.termino{background:var(--tarjeta);border:2px solid var(--tinta);padding:6px 14px 8px;display:flex;flex-direction:column;justify-content:center;gap:6px;cursor:pointer;text-align:left;min-width:0}
+.termino:hover{border-color:var(--boli)}
+.termino .fila{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.termino h3{font-size:25px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.termino small{font-family:var(--f-mono);font-size:15px;color:var(--tinta-suave);white-space:nowrap}
+.barra{display:flex;height:20px;flex:none;border:2px solid var(--tinta);background:repeating-linear-gradient(45deg,#fff 0 6px,#EEF1F6 6px 12px)}
+.barra div{height:100%;transition:width .6s ease;display:flex;align-items:center;justify-content:center;
+  font-family:var(--f-mono);font-size:13px;font-weight:700;color:#fff;overflow:hidden;white-space:nowrap}
+.barra div.sep{border-left:2px solid var(--tinta)}
+.barra .a{color:var(--tinta)}
+@media (prefers-reduced-motion:reduce){.barra div{transition:none}}
+
+/* Ficha con la definición (se abre al pulsar un término) */
+#ficha{position:absolute;inset:0;background:rgba(22,35,63,.55);display:grid;place-items:center;z-index:5}
+#ficha .tarjeta{background:var(--tarjeta);border:2px solid var(--tinta);width:980px;padding:44px 52px;display:flex;flex-direction:column;gap:22px;position:relative}
+#ficha h2{font-size:76px}
+#ficha p{margin:0;font-size:32px;line-height:1.4}
+#ficha .ej{font-size:24px;color:var(--tinta-suave)}
+#ficha .sello{font-family:var(--f-mono);font-weight:700;font-size:18px;color:var(--rojo);border:3px solid var(--rojo);padding:4px 10px;align-self:flex-start;transform:rotate(-3deg)}
+#ficha .barra{height:40px}
+#ficha .barra div{font-size:18px}
+#ficha .cerrar{position:absolute;top:18px;right:18px}
+
+/* ============ VISTA MÓVIL ============ */
+body.movil{background-size:32px 32px}
+body.movil::before{content:"";position:fixed;top:0;bottom:0;left:30px;width:2px;background:var(--rojo);opacity:.45;pointer-events:none}
+.m{max-width:640px;margin:0 auto;padding:28px 16px 140px 46px;display:flex;flex-direction:column;gap:18px}
+.m .eti{font-size:13px}
+.m h1{font-size:40px}
+.m .intro{margin:0;font-size:18px;line-height:1.45}
+.opciones-ley{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:15px}
+.opciones-ley span{display:flex;align-items:center;gap:6px}
+.pregunta{background:var(--tarjeta);border:2px solid var(--tinta);padding:14px 14px 14px;display:flex;flex-direction:column;gap:12px}
+.pregunta h2{font-size:28px;font-weight:700;letter-spacing:-.01em}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.seg button{border:2px solid var(--tinta);background:#fff;padding:10px 4px;min-height:52px;font-size:15px;font-weight:700;cursor:pointer;line-height:1.15;display:flex;flex-direction:column;align-items:center;gap:4px}
+.seg button .chip{width:14px;height:14px}
+.seg button[aria-pressed="true"][data-n="0"]{background:var(--rojo);color:#fff}
+.seg button[aria-pressed="true"][data-n="1"]{background:var(--ambar);color:var(--tinta)}
+.seg button[aria-pressed="true"][data-n="2"]{background:var(--verde);color:#fff}
+.seg button[aria-pressed="true"] .chip{border-color:#fff}
+.pie-m{position:fixed;left:0;right:0;bottom:0;background:var(--tinta);color:#fff;padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:14px;justify-content:center;z-index:3}
+.pie-m .prog{font-family:var(--f-mono);font-size:14px}
+.pie-m button{background:var(--rotu);color:var(--tinta);border:2px solid var(--rotu);font-family:var(--f-display);font-weight:800;font-size:20px;padding:10px 22px;cursor:pointer}
+.pie-m button:disabled{opacity:.5;cursor:default}
+.aviso{border:2px solid var(--tinta);background:var(--tarjeta);padding:16px;font-size:17px;line-height:1.4}
+.aviso.ok{border-color:var(--verde)}
+.aviso.mal{border-color:var(--rojo)}
+.aviso .sello{font-family:var(--f-mono);font-weight:700;font-size:14px;border:3px solid currentColor;padding:3px 8px;display:inline-block;transform:rotate(-3deg);margin-bottom:8px}
+.aviso.ok .sello{color:var(--verde)} .aviso.mal .sello{color:var(--rojo)}
+</style>
+</head>
+<body class="hoja">
+
+<!-- ===== Proyector ===== -->
+<div id="vista-proyector" hidden>
+  <div id="escenario"><div id="lienzo" class="hoja">
+    <div class="izq">
+      <span class="eti">Seminario IA y agentes · Calentamiento</span>
+      <h1>¿Te <mark>suena</mark>?</h1>
+      <p>Escanea el código y marca qué términos conoces. Es anónimo y no hace falta registrarse.</p>
+      <div class="qr" id="qr"></div>
+      <div class="cuenta"><b id="n">0</b><span>respuestas</span></div>
+      <div class="estado" id="estado"><i></i><span>Conectando…</span></div>
+      <div class="botones">
+        <button class="btn" id="b-orden">Ordenar: menos conocidos</button>
+        <button class="btn" id="b-ocultar">Ocultar resultados</button>
+        <button class="btn" id="b-nueva">Nueva votación</button>
+        <button class="btn" id="b-pantalla">Pantalla completa</button>
+      </div>
+    </div>
+    <div class="der">
+      <div class="cab">
+        <h2>Términos de IA</h2>
+        <div class="leyenda"><span><i class="v"></i>Lo sé explicar</span><span><i class="a"></i>Me suena</span><span><i class="r"></i>Ni idea</span></div>
+      </div>
+      <div id="rejilla"></div>
+    </div>
+    <div id="ficha" hidden><div class="tarjeta" role="dialog" aria-modal="true" aria-labelledby="f-t">
+      <button class="btn cerrar" id="f-cerrar">Cerrar · Esc</button>
+      <span class="eti">Qué significa</span>
+      <h2 id="f-t"></h2>
+      <p id="f-d"></p>
+      <p class="ej" id="f-e"></p>
+      <div class="barra" id="f-b"></div>
+      <span class="sello" id="f-s"></span>
+    </div></div>
+  </div></div>
+</div>
+
+<!-- ===== Móvil ===== -->
+<div id="vista-movil" hidden>
+  <main class="m">
+    <span class="eti">Seminario IA y agentes en el trabajo docente</span>
+    <h1>¿Te <mark>suenan</mark> estos términos?</h1>
+    <p class="intro">Marca con sinceridad, nadie sabrá qué has respondido tú. Al terminar, pulsa <b>Enviar</b>. Puedes cambiar y volver a enviar.</p>
+    <div class="opciones-ley"><span><i class="chip r"></i>Ni idea</span><span><i class="chip a"></i>Me suena</span><span><i class="chip v"></i>Lo sé explicar</span></div>
+    <div id="aviso-sup"></div>
+    <div id="lista"></div>
+    <div id="aviso"></div>
+  </main>
+  <div class="pie-m"><span class="prog" id="prog">0 / 0</span><button id="enviar" disabled>Enviar</button></div>
+</div>
+
+<script>
+/* ---------- Términos (editar aquí para cambiar la lista; máx. 16 para que quepan en el proyector) ---------- */
+const TERMINOS = [
+  ["Modelo local","Un modelo de IA que funciona en tu propio ordenador, sin conexión a internet. Los datos no salen del equipo.","Ejemplo: Gemma o Llama ejecutados con LM Studio u Ollama."],
+  ["LLM","Large Language Model, modelo grande de lenguaje. Ha aprendido de enormes cantidades de texto y genera respuestas prediciendo la siguiente palabra.","Ejemplo: el modelo que hay detrás de ChatGPT, Gemini o Claude."],
+  ["Agente","Una IA que no solo contesta: se le da un objetivo, planifica los pasos y usa herramientas (buscar, abrir archivos, enviar) para completarlo.","Ejemplo: «prepara la reunión de mañana» y él busca, resume y redacta."],
+  ["16B","Tamaño del modelo: 16 mil millones de parámetros (B de billion, millardo en inglés). Más parámetros suele ser más capacidad, pero pide más memoria y potencia.","Ejemplo: un modelo de 7B cabe en un portátil; uno de 400B, no."],
+  ["Contexto","Lo que el modelo tiene «delante» al responder: la conversación, las instrucciones y los documentos adjuntos. Tiene un límite (ventana de contexto).","Ejemplo: si la conversación es muy larga, olvida lo del principio."],
+  ["Token","El trocito de texto con el que el modelo lee y escribe; más o menos tres cuartos de palabra. Los límites y los precios se cuentan en tokens.","Ejemplo: «inteligencia» puede ser 2 o 3 tokens."],
+  ["Prompt","La instrucción o petición que escribimos a la IA. Cuanto más contexto, rol y formato le damos, mejor responde.","Ejemplo: «Actúa como profesor de 2.º ESO y crea 5 preguntas…»"],
+  ["Alucinación","Una respuesta inventada que suena segura y convincente: datos, citas o fuentes que no existen.","Por eso siempre hay que revisar lo que genera."],
+  ["IA generativa","IA que crea contenido nuevo (texto, imágenes, audio, vídeo, código) a partir de lo que aprendió.","Ejemplo: redactar una rúbrica o crear una imagen para una presentación."],
+  ["Multimodal","Que entiende o genera varios tipos de información a la vez: texto, imagen, audio o vídeo.","Ejemplo: hacer una foto a un ejercicio y pedir que lo corrija."],
+  ["Pesos abiertos","Modelos que se pueden descargar y usar libremente (open weights), a diferencia de los que solo se usan a través de una web o app.","Ejemplo: Llama, Gemma, Mistral o DeepSeek."],
+  ["Razonamiento","Modelos que «piensan» por pasos antes de responder. Tardan más, pero fallan menos en problemas complejos.","Ejemplo: modos «Pensar» o «Thinking» de los chats."],
+  ["RAG","Retrieval-Augmented Generation: la IA busca primero en unos documentos y responde basándose en ellos, citándolos.","Ejemplo: NotebookLM con los apuntes de tu asignatura."],
+  ["Gem o GPT","Asistente personalizado: un chat configurado con unas instrucciones y documentos fijos para una tarea concreta.","Ejemplo: un Gem que corrige redacciones con tu rúbrica."],
+  ["MCP","Model Context Protocol: un estándar para conectar la IA con otras aplicaciones y datos (Drive, calendario, correo…).","Es lo que permite a un agente usar tus herramientas."],
+  ["Sesgo","Tendencia sistemática en las respuestas heredada de los datos con que se entrenó el modelo: estereotipos, visiones parciales…","Ejemplo: imaginar siempre a «un científico» como un hombre."]
+];
+const NT = TERMINOS.length;
+const RELE = new URLSearchParams(location.search).get("rele") || "https://ntfy.sh"; // servicio de mensajería pública y gratuita, sin cuentas
+const OPC = ["Ni idea","Me suena","Lo sé explicar"];
+const param = new URLSearchParams(location.search);
+const SALA_RE = /^cpria-[a-z0-9]{8,16}$/;
+const guarda = (k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const lee = k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const azar = n=>{const c="abcdefghijkmnpqrstuvwxyz23456789";let s="";const b=new Uint8Array(n);crypto.getRandomValues(b);for(const x of b)s+=c[x%c.length];return s};
+const el = (t,cls,txt)=>{const e=document.createElement(t);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
+
+const sala = param.get("s");
+if (sala && SALA_RE.test(sala)) movil(sala); else proyector();
+
+/* =================== MÓVIL =================== */
+function movil(sala){
+  document.body.classList.add("movil");
+  document.getElementById("vista-movil").hidden = false;
+  let pid = lee("cpria-pid"); if(!pid || !/^[a-z0-9]{10}$/.test(pid)){pid = azar(10); guarda("cpria-pid",pid);}
+  const claveR = "cpria-resp-"+sala;
+  let resp = (lee(claveR)||"").split("").map(c=>c==="-"?null:+c);
+  if(resp.length!==NT) resp = Array(NT).fill(null);
+  const lista = document.getElementById("lista"), prog = document.getElementById("prog"), bEnv = document.getElementById("enviar"), aviso = document.getElementById("aviso");
+  lista.style.cssText="display:flex;flex-direction:column;gap:12px";
+  TERMINOS.forEach(([t],i)=>{
+    const c = el("section","pregunta"); c.append(el("h2",null,t));
+    const g = el("div","seg"); g.setAttribute("role","group"); g.setAttribute("aria-label",t);
+    OPC.forEach((o,n)=>{
+      const b = el("button"); b.type="button"; b.dataset.n=n;
+      b.append(el("i","chip "+["r","a","v"][n]), el("span",null,o));
+      b.setAttribute("aria-pressed", resp[i]===n);
+      b.onclick=()=>{resp[i]=n; g.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed", +x.dataset.n===n)); cambio();};
+      g.append(b);
+    });
+    c.append(g); lista.append(c);
+  });
+  let enviado = lee(claveR+"-ok")===cadena();
+  function cadena(){return resp.map(x=>x==null?"-":x).join("")}
+  function cambio(){guarda(claveR,cadena()); enviado=false; pinta();}
+  function pinta(){
+    const h = resp.filter(x=>x!=null).length;
+    prog.textContent = h+" / "+NT+" marcados";
+    bEnv.disabled = h===0 || enviado;
+    bEnv.textContent = enviado ? "Enviado" : (lee(claveR+"-ok") ? "Reenviar" : "Enviar");
+  }
+  function avisa(tipo,sello,txt){aviso.replaceChildren(); if(!tipo)return; const a=el("div","aviso "+tipo); a.append(el("span","sello",sello), el("div",null,txt)); aviso.append(a); a.scrollIntoView({behavior:"smooth",block:"center"});}
+  bEnv.onclick = async ()=>{
+    const h = resp.filter(x=>x!=null).length;
+    bEnv.disabled = true; bEnv.textContent = "Enviando…";
+    try{
+      const r = await fetch(RELE+"/"+sala, {method:"POST", body:"v1|"+pid+"|"+cadena()});
+      if(r.status===429) throw new Error("lleno");
+      if(!r.ok) throw new Error("http "+r.status);
+      guarda(claveR+"-ok",cadena()); enviado = true;
+      avisa("ok","¡Recibido!", (h<NT?"Has marcado "+h+" de "+NT+". ":"")+"Mira la pantalla. Si cambias algo, vuelve a enviar.");
+    }catch(e){
+      avisa("mal","No se ha enviado", e.message==="lleno" ? "Muchos envíos a la vez desde esta red. Espera unos segundos y vuelve a pulsar Enviar." : "Revisa la conexión (wifi o datos) y vuelve a pulsar Enviar.");
+    }
+    pinta();
+  };
+  if(enviado) avisa("ok","Ya enviado","Tus respuestas ya están en la pantalla. Puedes cambiarlas y reenviar.");
+  pinta();
+}
+
+/* =================== PROYECTOR =================== */
+function proyector(){
+  document.body.classList.add("proyector");
+  document.getElementById("vista-proyector").hidden = false;
+  const lienzo = document.getElementById("lienzo");
+  const escala = ()=>{const s=Math.min(innerWidth/1600, innerHeight/900); lienzo.style.transform="translate(-50%,-50%) scale("+s+")";};
+  addEventListener("resize",escala); escala();
+
+  let salaP = lee("cpria-sala-proy"); if(!salaP || !SALA_RE.test(salaP)){salaP="cpria-"+azar(12); guarda("cpria-sala-proy",salaP);}
+  const votos = new Map(); // pid -> cadena (última respuesta de cada persona)
+  let orden = false, oculto = false, es = null;
+
+  const rejilla = document.getElementById("rejilla");
+  const celdas = TERMINOS.map(([t],i)=>{
+    const b = el("button","termino"); b.type="button";
+    const f = el("div","fila"); const h = el("h3",null,t); const sm = el("small",null,"");
+    f.append(h,sm); const ba = el("div","barra"); ba.append(el("div","v"),el("div","a"),el("div","r"));
+    b.append(f,ba); b.onclick=()=>abre(i); rejilla.append(b);
+    return {b,sm,ba};
+  });
+
+  function cuenta(i){const c=[0,0,0]; for(const s of votos.values()){const x=s[i]; if(x>="0"&&x<="2")c[+x]++;} return c;}
+  function llena(ba,c,txtMin){
+    const tot=c[0]+c[1]+c[2]; const p=[c[2],c[1],c[0]].map(x=>tot?Math.round(100*x/tot):0);
+    [...ba.children].forEach((d,k)=>{d.style.width=(oculto?0:p[k])+"%"; d.style.display=(oculto||!p[k])?"none":""; d.classList.toggle("sep", p.slice(0,k).some(x=>x>0)); d.textContent=(!oculto&&p[k]>=txtMin)?p[k]+"%":"";});
+    return tot;
+  }
+  function pinta(){
+    document.getElementById("n").textContent = votos.size;
+    const datos = TERMINOS.map((_,i)=>({i,c:cuenta(i)}));
+    const nota = d=>{const t=d.c[0]+d.c[1]+d.c[2]; return t?(2*d.c[2]+d.c[1])/(2*t):2;};
+    const ord = orden ? [...datos].sort((x,y)=>nota(x)-nota(y)) : datos;
+    ord.forEach((d,pos)=>{
+      const cel=celdas[d.i]; rejilla.append(cel.b);
+      const tot = llena(cel.ba,d.c,9);
+      cel.sm.textContent = oculto ? "" : (tot? tot+" resp." : "sin datos");
+    });
+    if(!document.getElementById("ficha").hidden) rellenaFicha();
+  }
+
+  // Ficha con definición
+  let abierta = -1;
+  const ficha = document.getElementById("ficha");
+  function abre(i){abierta=i; ficha.hidden=false; rellenaFicha(); document.getElementById("f-cerrar").focus();}
+  function cierra(){ficha.hidden=true; if(abierta>=0) celdas[abierta].b.focus(); abierta=-1;}
+  function rellenaFicha(){
+    const [t,d,e]=TERMINOS[abierta]; const c=cuenta(abierta);
+    document.getElementById("f-t").textContent=t; document.getElementById("f-d").textContent=d; document.getElementById("f-e").textContent=e;
+    const fb=document.getElementById("f-b"); if(!fb.children.length) fb.append(el("div","v"),el("div","a"),el("div","r"));
+    const tot=llena(fb,c,6);
+    document.getElementById("f-s").textContent = tot ? c[2]+" lo saben explicar · "+c[1]+" les suena · "+c[0]+" ni idea" : "Aún sin respuestas";
+  }
+  document.getElementById("f-cerrar").onclick=cierra;
+  ficha.onclick=e=>{if(e.target===ficha)cierra();};
+  addEventListener("keydown",e=>{if(e.key==="Escape"&&!ficha.hidden)cierra(); if((e.key==="f"||e.key==="F")&&ficha.hidden)pantalla();});
+
+  // Botones
+  const bOrd=document.getElementById("b-orden"), bOc=document.getElementById("b-ocultar");
+  bOrd.onclick=()=>{orden=!orden; bOrd.textContent= orden?"Ordenar: como la lista":"Ordenar: menos conocidos"; pinta();};
+  bOc.onclick=()=>{oculto=!oculto; bOc.textContent= oculto?"Mostrar resultados":"Ocultar resultados"; pinta();};
+  document.getElementById("b-nueva").onclick=()=>{
+    if(!confirmaNueva()) return;
+    salaP="cpria-"+azar(12); guarda("cpria-sala-proy",salaP); votos.clear(); pinta(); conecta(); dibujaQR();
+  };
+  let pendiente=0;
+  function confirmaNueva(){ // doble pulsación para confirmar, sin diálogos del navegador
+    const b=document.getElementById("b-nueva");
+    if(Date.now()-pendiente<3000){pendiente=0; b.textContent="Nueva votación"; return true;}
+    pendiente=Date.now(); b.textContent="¿Seguro? Pulsa otra vez"; setTimeout(()=>{if(pendiente&&Date.now()-pendiente>=3000){pendiente=0;b.textContent="Nueva votación";}},3100);
+    return false;
+  }
+  function pantalla(){ if(document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(()=>{}); }
+  document.getElementById("b-pantalla").onclick=pantalla;
+
+  // QR
+  function enlace(){ const u=new URL(location.href); u.hash=""; u.search=""; u.searchParams.set("s",salaP); if(param.get("rele")) u.searchParams.set("rele",param.get("rele")); return u.toString(); }
+  function dibujaQR(){
+    const q=document.getElementById("qr"); q.replaceChildren();
+    if(location.protocol==="file:"){q.append(el("div","sin","Abre esta página desde su dirección web (no como archivo) para que el QR funcione.")); return;}
+    if(typeof QRCode==="undefined"){q.append(el("div","sin","No se pudo cargar el generador de QR.")); return;}
+    new QRCode(q,{text:enlace(),width:256,height:256,colorDark:"#16233F",colorLight:"#ffffff",correctLevel:QRCode.CorrectLevel.M});
+    q.title=enlace();
+  }
+  dibujaQR();
+
+  // Recepción en directo
+  const estado=document.getElementById("estado");
+  function ponEstado(cls,txt){estado.className="estado "+cls; estado.querySelector("span").textContent=txt;}
+  function conecta(){
+    if(es) es.close();
+    ponEstado("","Conectando…");
+    const yo = salaP;
+    es = new EventSource(RELE+"/"+salaP+"/sse?since=all");
+    es.onopen=()=>{ if(yo===salaP) ponEstado("ok","En directo · sala "+salaP.slice(6,10)); };
+    es.onerror=()=>{ if(yo===salaP) ponEstado("mal","Reconectando…"); };
+    es.onmessage=ev=>{
+      if(yo!==salaP) return;
+      let m; try{m=JSON.parse(ev.data)}catch(e){return}
+      if(!m || m.event!=="message" || typeof m.message!=="string") return;
+      const p = m.message.split("|");
+      if(p.length!==3 || p[0]!=="v1" || !/^[a-z0-9]{10}$/.test(p[1]) || !new RegExp("^[012-]{"+NT+"}$").test(p[2])) return;
+      votos.set(p[1],p[2]); pinta();
+    };
+  }
+  conecta();
+  pinta();
+}
+</script>
+</body>
+</html>
